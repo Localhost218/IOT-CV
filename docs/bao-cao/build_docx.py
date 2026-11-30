@@ -1,6 +1,6 @@
 """Dựng báo cáo Word từ chuong/*.md trên khuôn bìa + style của báo cáo môn.
 
-    py -3.13 build_docx.py            # ra IOTCV_BaoCao_IoT.docx
+    py -3.13 build_docx.py            # ra UAV_AutoMission_BaoCao_IoT_Nhom_01.docx
     py -3.13 build_docx.py --word     # thêm: Word cập nhật mục lục, đếm trang, xuất PDF
 
 Cú pháp Markdown: HOP-DONG.md. Hình/bảng đánh số theo chương, @fig:/@tab: đổi thành "Hình 2.3"/"Bảng 4.1".
@@ -22,7 +22,7 @@ from docx.shared import Cm, Pt, RGBColor
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 TEMPLATE = os.path.join(REPO, "assignment", "B23DCCN600_Nguyễn Duy Nghĩa.docx")
-OUT = os.path.abspath(os.environ.get("BC_OUT", os.path.join(HERE, "IOTCV_BaoCao_IoT.docx")))
+OUT = os.path.abspath(os.environ.get("BC_OUT", os.path.join(HERE, "UAV_AutoMission_BaoCao_IoT_Nhom_01.docx")))
 CHART_DIR = os.path.join(HERE, "img", "chart")
 COVER_LAST = 23          # phần tử cuối của trang bìa trong file mẫu (24 là ngắt trang, bỏ)
 SECT_SRC = 357           # đoạn chứa sectPr có footer số trang
@@ -381,7 +381,14 @@ def render_chart(spec):
             if len(xs) * n <= 24:
                 ax.bar_label(bars, labels=[f"{v:g}".replace(".", ",") for v in vals], fontsize=9, padding=2)
         if kind == "bar":
-            ax.set_xticks(range(len(xs)), xs, rotation=0 if len(xs) < 10 else 45, ha="center" if len(xs) < 10 else "right")
+            if len(xs) < 10:
+                # Nhãn dài đè lên nhau (hình 5.4): ngắt dòng theo bề rộng mỗi cột.
+                import textwrap
+                per_slot = max(8, int(float(spec.get("w", 14)) * 4.2 / len(xs)))
+                ticks = ["\n".join(textwrap.wrap(x, per_slot)) for x in xs]
+                ax.set_xticks(range(len(xs)), ticks, rotation=0, ha="center")
+            else:
+                ax.set_xticks(range(len(xs)), xs, rotation=45, ha="right")
         else:
             ax.set_yticks(range(len(xs)), xs)
             ax.invert_yaxis()
@@ -467,7 +474,11 @@ def cover(doc):
                 q._p.getparent().remove(q._p)
             break
     t = doc.tables[0]
-    rows = [("Lớp:", "D23CTPM01"), ("Giảng viên hướng dẫn:", TEACHER)] + [("Nhóm sinh viên:" if i == 0 else "", f"{n} - {m}")
+    for p in doc.paragraphs:
+        for r in p.runs:
+            if " BTL: " in r.text:
+                r.text = r.text.replace(" BTL: ", ": ")
+    rows = [("Lớp:", "D23CTPM01"), ("Giảng viên hướng dẫn:", TEACHER), ("Nhóm thực hiện:", "Nhóm 01")] + [("Nhóm sinh viên:" if i == 0 else "", f"{n} - {m}")
                                                     for i, (n, m) in enumerate(MEMBERS)]
     proto = copy.deepcopy(t.rows[1]._tr)
     for r in list(t.rows):

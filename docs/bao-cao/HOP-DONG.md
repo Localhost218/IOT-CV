@@ -1,7 +1,7 @@
 # Hợp đồng viết báo cáo Word (đọc hết trước khi viết)
 
 Gốc: `D:\Coding\IOT-CV\docs\bao-cao\` (gọi tắt `BC\`). Bộ dựng `BC\build_docx.py` (phiên chính viết) đọc
-`BC\chuong\*.md` theo thứ tự tên file và ra `BC\IOTCV_BaoCao_IoT.docx` trên khuôn bìa và style của
+`BC\chuong\*.md` theo thứ tự tên file và ra `BC\UAV_AutoMission_BaoCao_IoT_Nhom_01.docx` trên khuôn bìa và style của
 `assignment\B23DCCN600_Nguyễn Duy Nghĩa.docx`. **Tổng tối đa 100 trang A4** (bìa + mục lục chiếm khoảng 5).
 
 ## Chia file (mỗi file chỉ một agent ghi)
