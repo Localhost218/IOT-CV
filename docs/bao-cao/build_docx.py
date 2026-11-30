@@ -3,8 +3,10 @@
     py -3.13 build_docx.py            # ra UAV_AutoMission_BaoCao_IoT_Nhom_01.docx
     py -3.13 build_docx.py --word     # thêm: Word cập nhật mục lục, đếm trang, xuất PDF
 
-Cú pháp Markdown: HOP-DONG.md. Hình/bảng đánh số theo chương, @fig:/@tab: đổi thành "Hình 2.3"/"Bảng 4.1".
+Cú pháp Markdown: HOP-DONG.md. Hình/bảng đánh số theo chương,
+@fig:/@tab: đổi thành "Hình 2.3"/"Bảng 4.1".
 """
+
 import copy
 import csv
 import glob
@@ -19,16 +21,25 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
+
+def read_text(path):
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 TEMPLATE = os.path.join(REPO, "assignment", "B23DCCN600_Nguyễn Duy Nghĩa.docx")
 OUT_NAME = "UAV_AutoMission_BaoCao_IoT_Nhom_01.docx"
 OUT = os.path.abspath(os.environ.get("BC_OUT", os.path.join(HERE, OUT_NAME)))
 CHART_DIR = os.path.join(HERE, "img", "chart")
-COVER_LAST = 23          # phần tử cuối của trang bìa trong file mẫu (24 là ngắt trang, bỏ)
-SECT_SRC = 357           # đoạn chứa sectPr có footer số trang
-MEMBERS = [("Nguyễn Duy Nghĩa", "B23DCCN600"), ("Nguyễn Minh Toàn", "B23DCCN832"),
-           ("Nguyễn Thành Trung", "B23DCCN861"), ("Nguyễn Tự Kiên", "B23DCCN465")]
+COVER_LAST = 23  # phần tử cuối của trang bìa trong file mẫu (24 là ngắt trang, bỏ)
+SECT_SRC = 357  # đoạn chứa sectPr có footer số trang
+MEMBERS = [
+    ("Nguyễn Duy Nghĩa", "B23DCCN600"),
+    ("Nguyễn Minh Toàn", "B23DCCN832"),
+    ("Nguyễn Thành Trung", "B23DCCN861"),
+    ("Nguyễn Tự Kiên", "B23DCCN465"),
+]
 TEACHER = "TS. Lê Văn Vịnh"
 MAX_W, MAX_H = 16.0, 19.0
 PAL = ["#BB2025", "#326CE5", "#15803D", "#B45309", "#6D28D9", "#1E293B"]
@@ -49,8 +60,7 @@ def parse(md):
     lines = md.replace("\r", "").split("\n")
     blocks, i = [], 0
     while i < len(lines):
-        l = lines[i]
-        s = l.strip()
+        s = lines[i].strip()
         if not s:
             i += 1
             continue
@@ -71,7 +81,9 @@ def parse(md):
             continue
         m = re.match(r"^(!!?)\[(.*?)\]\((.*?)\)\s*(\{.*\})?\s*$", s)
         if m:
-            blocks.append(("img2" if m.group(1) == "!!" else "img", m.group(2), m.group(3), attrs(m.group(4))))
+            blocks.append(
+                ("img2" if m.group(1) == "!!" else "img", m.group(2), m.group(3), attrs(m.group(4)))
+            )
             i += 1
             continue
         m = re.match(r"^Bảng:\s*(.*?)\s*(\{.*\})?\s*$", s)
@@ -106,7 +118,11 @@ def parse(md):
                 mm = re.match(r"^\s*(-|\*|\d+\.)\s+(.*)$", lines[i])
                 if mm:
                     items.append(mm.group(2).strip())
-                elif lines[i].strip() and not re.match(r"^(#|!|\||```|Bảng:)", lines[i].strip()) and items:
+                elif (
+                    lines[i].strip()
+                    and not re.match(r"^(#|!|\||```|Bảng:)", lines[i].strip())
+                    and items
+                ):
                     items[-1] += " " + lines[i].strip()
                 else:
                     break
@@ -115,8 +131,11 @@ def parse(md):
             continue
         para = [s]
         i += 1
-        while i < len(lines) and lines[i].strip() and not re.match(r"^(#{1,3}\s|!!?\[|\||```|Bảng:|-\s|\*\s|\d+\.\s)",
-                                                                   lines[i].strip()):
+        while (
+            i < len(lines)
+            and lines[i].strip()
+            and not re.match(r"^(#{1,3}\s|!!?\[|\||```|Bảng:|-\s|\*\s|\d+\.\s)", lines[i].strip())
+        ):
             para.append(lines[i].strip())
             i += 1
         blocks.append(("p", " ".join(para)))
@@ -138,9 +157,9 @@ def attrs(s):
 
 def chart_spec(body):
     spec = {}
-    for l in body:
-        if ":" in l:
-            k, v = l.split(":", 1)
+    for line in body:
+        if ":" in line:
+            k, v = line.split(":", 1)
             spec[k.strip()] = v.strip()
     return spec
 
@@ -212,15 +231,17 @@ def resolve(path):
     return p if os.path.isabs(p) else os.path.join(REPO, p)
 
 
-MAX_PX = 2000          # 16 cm ở 2000 px ~ 317 dpi, đủ in
+MAX_PX = 2000  # 16 cm ở 2000 px ~ 317 dpi, đủ in
 HEAVY_PNG = 1_500_000  # PNG ảnh chụp nặng hơn mức này thì lưu JPEG
 
 
 def embeddable(full):
-    """Ảnh nhúng được và gọn: định dạng python-docx đọc được, rộng tối đa MAX_PX, PNG ảnh chụp nặng thành JPEG.
+    """Ảnh nhúng được và gọn: định dạng python-docx đọc được, rộng tối đa MAX_PX,
+    PNG ảnh chụp nặng thành JPEG.
     Bản đổi nằm ở img/conv/ (bộ đệm dựng, xoá thoải mái)."""
-    from PIL import Image
     from docx.image.image import Image as DocxImage
+    from PIL import Image
+
     im = Image.open(full)
     ok = im.format in ("PNG", "JPEG", "GIF", "BMP", "TIFF")
     if ok:
@@ -234,7 +255,10 @@ def embeddable(full):
     as_jpeg = im.format == "JPEG" or heavy
     out_dir = os.path.join(HERE, "img", "conv")
     os.makedirs(out_dir, exist_ok=True)
-    out = os.path.join(out_dir, re.sub(r"[^\w.-]", "_", os.path.relpath(full, REPO)) + (".jpg" if as_jpeg else ".png"))
+    out = os.path.join(
+        out_dir,
+        re.sub(r"[^\w.-]", "_", os.path.relpath(full, REPO)) + (".jpg" if as_jpeg else ".png"),
+    )
     if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(full):
         if im.width > MAX_PX:
             im = im.resize((MAX_PX, round(im.height * MAX_PX / im.width)), Image.LANCZOS)
@@ -246,12 +270,15 @@ def embeddable(full):
                 im = bg
             im.convert("RGB").save(out, "JPEG", quality=90, optimize=True)
         else:
-            (im if im.mode in ("RGB", "RGBA", "L", "P") else im.convert("RGB")).save(out, "PNG", optimize=True)
+            (im if im.mode in ("RGB", "RGBA", "L", "P") else im.convert("RGB")).save(
+                out, "PNG", optimize=True
+            )
     return out
 
 
 def add_picture(doc, path, w):
     from PIL import Image
+
     full = resolve(path)
     p = doc.add_paragraph(style="IOT Figure")
     p.paragraph_format.keep_with_next = True
@@ -299,7 +326,10 @@ def add_table(doc, rows, labels):
     wt = []
     for j in range(ncol):
         ls = [len(re.sub(r"[`*]", "", r[j])) for r in rows if j < len(r)] or [1]
-        word = max((len(w) for r in rows if j < len(r) for w in re.sub(r"[`*]", "", r[j]).split()), default=1)
+        word = max(
+            (len(w) for r in rows if j < len(r) for w in re.sub(r"[`*]", "", r[j]).split()),
+            default=1,
+        )
         wt.append(max(4, word + 2, min(sum(ls) / len(ls) * 0.6 + max(ls) * 0.4, 60)) ** 0.85)
     widths = [Cm(16 * w / sum(wt)) for w in wt]
     grid = t._tbl.tblGrid
@@ -313,7 +343,13 @@ def add_table(doc, rows, labels):
             pf = c.paragraphs[0].paragraph_format
             pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
             pf.space_before, pf.space_after, pf.line_spacing = Pt(2), Pt(2), 1.1
-            runs(c.paragraphs[0], r[j] if j < len(r) else "", labels, size=11, bold=True if i == 0 else None)
+            runs(
+                c.paragraphs[0],
+                r[j] if j < len(r) else "",
+                labels,
+                size=11,
+                bold=True if i == 0 else None,
+            )
             edges = {}
             if i == 0:
                 edges["top"] = (12, "single")
@@ -351,12 +387,22 @@ def add_code(doc, body):
 
 def render_chart(spec):
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    plt.rcParams.update({"font.family": "Times New Roman", "font.size": 11, "axes.spines.top": False,
-                         "axes.spines.right": False, "axes.formatter.use_locale": False})
+
+    plt.rcParams.update(
+        {
+            "font.family": "Times New Roman",
+            "font.size": 11,
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+            "axes.formatter.use_locale": False,
+        }
+    )
     path = resolve(spec["csv"])
-    rows = list(csv.DictReader(open(path, encoding="utf-8")))
+    with open(path, encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
     xs = [r[spec["x"]].replace("–", "-").replace("—", "-") for r in rows]
     ys = [c.strip() for c in spec["y"].split(",")]
 
@@ -366,7 +412,9 @@ def render_chart(spec):
         except (TypeError, ValueError):
             return None
 
-    fig, ax = plt.subplots(figsize=(float(spec.get("w", 14)) / 2.54, float(spec.get("h", 7)) / 2.54), dpi=200)
+    fig, ax = plt.subplots(
+        figsize=(float(spec.get("w", 14)) / 2.54, float(spec.get("h", 7)) / 2.54), dpi=200
+    )
     kind = spec.get("type", "bar")
     xnum = [num(x) for x in xs]
     if kind in ("bar", "hbar"):
@@ -380,11 +428,14 @@ def render_chart(spec):
             else:
                 bars = ax.barh(pos, vals, width, color=PAL[k % 6], label=c)
             if len(xs) * n <= 24:
-                ax.bar_label(bars, labels=[f"{v:g}".replace(".", ",") for v in vals], fontsize=9, padding=2)
+                ax.bar_label(
+                    bars, labels=[f"{v:g}".replace(".", ",") for v in vals], fontsize=9, padding=2
+                )
         if kind == "bar":
             if len(xs) < 10:
                 # Nhãn dài đè lên nhau (hình 5.4): ngắt dòng theo bề rộng mỗi cột.
                 import textwrap
+
                 per_slot = max(8, int(float(spec.get("w", 14)) * 4.2 / len(xs)))
                 ticks = ["\n".join(textwrap.wrap(x, per_slot)) for x in xs]
                 ax.set_xticks(range(len(xs)), ticks, rotation=0, ha="center")
@@ -395,9 +446,15 @@ def render_chart(spec):
             ax.invert_yaxis()
     else:
         for k, c in enumerate(ys):
-            pts = [(a, num(r[c])) for a, r in zip(xnum if None not in xnum else range(len(xs)), rows) if num(r[c]) is not None]
+            pts = [
+                (a, num(r[c]))
+                for a, r in zip(xnum if None not in xnum else range(len(xs)), rows, strict=False)
+                if num(r[c]) is not None
+            ]
             if kind == "scatter":
-                ax.scatter([p[0] for p in pts], [p[1] for p in pts], s=12, color=PAL[k % 6], label=c)
+                ax.scatter(
+                    [p[0] for p in pts], [p[1] for p in pts], s=12, color=PAL[k % 6], label=c
+                )
             else:
                 ax.plot([p[0] for p in pts], [p[1] for p in pts], color=PAL[k % 6], lw=1.6, label=c)
         if None in xnum:
@@ -408,12 +465,16 @@ def render_chart(spec):
     ax.ticklabel_format(axis="y", style="plain", useOffset=False) if kind != "hbar" else None
     if len(ys) > 1:
         names = [x.strip() for x in spec.get("legend", "").split(",")] if spec.get("legend") else ys
-        for h, nm in zip(ax.get_legend_handles_labels()[0], names):
+        for h, nm in zip(ax.get_legend_handles_labels()[0], names, strict=False):
             h.set_label(nm)
-        ax.legend(frameon=False, fontsize=10, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=len(ys))
+        ax.legend(
+            frameon=False, fontsize=10, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=len(ys)
+        )
     fig.tight_layout()
     os.makedirs(CHART_DIR, exist_ok=True)
-    out = os.path.join(CHART_DIR, (spec.get("id") or f"chart-{abs(hash(str(spec)))}").replace(":", "-") + ".png")
+    out = os.path.join(
+        CHART_DIR, (spec.get("id") or f"chart-{abs(hash(str(spec)))}").replace(":", "-") + ".png"
+    )
     fig.savefig(out)
     plt.close(fig)
     return out
@@ -440,8 +501,13 @@ def toc(doc):
     r.bold = True
     r.font.size = Pt(16)
     p = doc.add_paragraph()
-    for kind, txt in (("begin", None), (None, 'TOC \\o "1-2" \\h \\z \\u'), ("separate", None),
-                      (None, "Mở bằng Word và cập nhật mục lục (F9)."), ("end", None)):
+    for kind, txt in (
+        ("begin", None),
+        (None, 'TOC \\o "1-2" \\h \\z \\u'),
+        ("separate", None),
+        (None, "Mở bằng Word và cập nhật mục lục (F9)."),
+        ("end", None),
+    ):
         r = p.add_run()
         if kind:
             fc = OxmlElement("w:fldChar")
@@ -462,7 +528,7 @@ def cover(doc):
     body = doc.element.body
     els = list(body)
     sect_src = copy.deepcopy(els[SECT_SRC].find(".//" + qn("w:sectPr")))
-    for el in els[COVER_LAST + 1:]:
+    for el in els[COVER_LAST + 1 :]:
         if el.tag != qn("w:sectPr"):
             body.remove(el)
     final = body.find(qn("w:sectPr"))
@@ -471,7 +537,7 @@ def cover(doc):
     for i, p in enumerate(ps):
         if p.text.startswith("Bài làm:"):
             # dòng "Bài làm" không dùng; bỏ nó và 2 dòng trống sau để bìa còn chỗ cho 4 thành viên
-            for q in [p] + [x for x in ps[i + 1:i + 3] if not x.text.strip()]:
+            for q in [p] + [x for x in ps[i + 1 : i + 3] if not x.text.strip()]:
                 q._p.getparent().remove(q._p)
             break
     t = doc.tables[0]
@@ -479,8 +545,14 @@ def cover(doc):
         for r in p.runs:
             if " BTL: " in r.text:
                 r.text = r.text.replace(" BTL: ", ": ")
-    rows = [("Lớp:", "D23CTPM01"), ("Giảng viên hướng dẫn:", TEACHER), ("Nhóm thực hiện:", "Nhóm 01")]
-    rows += [("Nhóm sinh viên:" if i == 0 else "", f"{n} - {m}") for i, (n, m) in enumerate(MEMBERS)]
+    rows = [
+        ("Lớp:", "D23CTPM01"),
+        ("Giảng viên hướng dẫn:", TEACHER),
+        ("Nhóm thực hiện:", "Nhóm 01"),
+    ]
+    rows += [
+        ("Nhóm sinh viên:" if i == 0 else "", f"{n} - {m}") for i, (n, m) in enumerate(MEMBERS)
+    ]
     proto = copy.deepcopy(t.rows[1]._tr)
     for r in list(t.rows):
         t._tbl.remove(r._tr)
@@ -495,7 +567,7 @@ def cover(doc):
                 para.add_run(v)
             t.cell(i, j).width = Cm(5.4 if j == 0 else 9.2)
     grid = t._tbl.find(qn("w:tblGrid"))
-    for gc, wcm in zip(grid.findall(qn("w:gridCol")), (5.4, 9.2)):
+    for gc, wcm in zip(grid.findall(qn("w:gridCol")), (5.4, 9.2), strict=False):
         gc.set(qn("w:w"), str(int(wcm * 567)))
     tblPr = t._tbl.tblPr
     tblPr.find(qn("w:tblW")).set(qn("w:w"), str(int(14.6 * 567)))
@@ -504,8 +576,10 @@ def cover(doc):
 
 # ---------------------------------------------------------------- main
 def build():
-    files = sorted(glob.glob(os.path.join(os.environ.get("BC_CHUONG", os.path.join(HERE, "chuong")), "*.md")))
-    chapters = [(f, parse(open(f, encoding="utf-8").read())) for f in files]
+    files = sorted(
+        glob.glob(os.path.join(os.environ.get("BC_CHUONG", os.path.join(HERE, "chuong")), "*.md"))
+    )
+    chapters = [(f, parse(read_text(f))) for f in files]
     labels = number_all(chapters)
     doc = Document(TEMPLATE)
     cover(doc)
@@ -513,7 +587,11 @@ def build():
     bullet_numpr = None
     tpl = Document(TEMPLATE)
     for p in tpl.paragraphs:
-        if p.style.name == "IOT List" and p._p.pPr is not None and p._p.pPr.find(qn("w:numPr")) is not None:
+        if (
+            p.style.name == "IOT List"
+            and p._p.pPr is not None
+            and p._p.pPr.find(qn("w:numPr")) is not None
+        ):
             bullet_numpr = copy.deepcopy(p._p.pPr.find(qn("w:numPr")))
             break
     ch_no = app = 0
@@ -576,7 +654,9 @@ def build():
                     cell.paragraphs[0].style = doc.styles["IOT Figure"]
                     full = resolve(pth.strip())
                     if os.path.exists(full):
-                        cell.paragraphs[0].add_run().add_picture(embeddable(full), width=Cm(min(w, 7.9)))
+                        cell.paragraphs[0].add_run().add_picture(
+                            embeddable(full), width=Cm(min(w, 7.9))
+                        )
                     else:
                         cell.paragraphs[0].add_run(f"[THIẾU HÌNH: {pth}]")
                         print("  missing image:", pth)
@@ -594,7 +674,9 @@ def build():
             elif k == "table":
                 if b[1]:
                     tab += 1
-                    caption(doc, "IOT Bang", f"Bảng {key}.{tab}. {b[1]}", labels).paragraph_format.keep_with_next = True
+                    caption(
+                        doc, "IOT Bang", f"Bảng {key}.{tab}. {b[1]}", labels
+                    ).paragraph_format.keep_with_next = True
                 add_table(doc, b[3], labels)
             elif k == "code":
                 add_code(doc, b[1])
@@ -609,6 +691,7 @@ def build():
 
 def word_pass():
     import win32com.client
+
     w = win32com.client.DispatchEx("Word.Application")
     w.Visible = False
     try:
