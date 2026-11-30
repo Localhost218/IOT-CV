@@ -22,7 +22,8 @@ from docx.shared import Cm, Pt, RGBColor
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 TEMPLATE = os.path.join(REPO, "assignment", "B23DCCN600_Nguyễn Duy Nghĩa.docx")
-OUT = os.path.abspath(os.environ.get("BC_OUT", os.path.join(HERE, "UAV_AutoMission_BaoCao_IoT_Nhom_01.docx")))
+OUT_NAME = "UAV_AutoMission_BaoCao_IoT_Nhom_01.docx"
+OUT = os.path.abspath(os.environ.get("BC_OUT", os.path.join(HERE, OUT_NAME)))
 CHART_DIR = os.path.join(HERE, "img", "chart")
 COVER_LAST = 23          # phần tử cuối của trang bìa trong file mẫu (24 là ngắt trang, bỏ)
 SECT_SRC = 357           # đoạn chứa sectPr có footer số trang
@@ -478,8 +479,8 @@ def cover(doc):
         for r in p.runs:
             if " BTL: " in r.text:
                 r.text = r.text.replace(" BTL: ", ": ")
-    rows = [("Lớp:", "D23CTPM01"), ("Giảng viên hướng dẫn:", TEACHER), ("Nhóm thực hiện:", "Nhóm 01")] + [("Nhóm sinh viên:" if i == 0 else "", f"{n} - {m}")
-                                                    for i, (n, m) in enumerate(MEMBERS)]
+    rows = [("Lớp:", "D23CTPM01"), ("Giảng viên hướng dẫn:", TEACHER), ("Nhóm thực hiện:", "Nhóm 01")]
+    rows += [("Nhóm sinh viên:" if i == 0 else "", f"{n} - {m}") for i, (n, m) in enumerate(MEMBERS)]
     proto = copy.deepcopy(t.rows[1]._tr)
     for r in list(t.rows):
         t._tbl.remove(r._tr)
