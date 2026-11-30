@@ -1,13 +1,17 @@
-"""Build the course-assignment figures (tex/asg/fig/<name>.tex = tikzpicture body) to img/asg/<name>.png.
+"""Build the course-assignment figures (tex/asg/fig/<name>.tex = tikzpicture body)
+to img/asg/<name>.png.
 
     py -3.13 prep_img.py          # once: transparent part photos into tex/asg/img/
     py -3.13 mkasg.py             # all figures
     py -3.13 mkasg.py f5_daydien  # only these (stem prefix match)
-    py -3.13 mkasg.py f5_daydien --zoom 0.5 0.5 0.25 0.25   # also write a 600 dpi crop (fractions x y w h) to _build/
+    py -3.13 mkasg.py f5_daydien --zoom 0.5 0.5 0.25 0.25
+        # also write a 600 dpi crop (fractions x y w h) to _build/
 
-xelatex + pdftocairo -r 300 -transp. Font Be Vietnam Pro, PTIT palette (same names as tex/mkfig.py) plus wire colours.
+xelatex + pdftocairo -r 300 -transp. Font Be Vietnam Pro,
+PTIT palette (same names as tex/mkfig.py) plus wire colours.
 Figures are drawn at their final slide size in mm, so 14 pt in the source is 14 pt on the slide.
 """
+
 import glob
 import os
 import subprocess
@@ -54,19 +58,40 @@ def white(src, dst):
 
 
 def build(name, zoom=None):
-    src = open(os.path.join(FIG, name + ".tex"), encoding="utf-8").read()
+    with open(os.path.join(FIG, name + ".tex"), encoding="utf-8") as fh:
+        src = fh.read()
     with open(os.path.join(BUILD, name + ".tex"), "w", encoding="utf-8") as f:
         f.write(PRE.replace("%IMG%", IMG) + src + "\n" + r"\end{document}" + "\n")
-    r = subprocess.run(["xelatex", "-interaction=nonstopmode", "-halt-on-error", name + ".tex"], cwd=BUILD,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    r = subprocess.run(
+        ["xelatex", "-interaction=nonstopmode", "-halt-on-error", name + ".tex"],
+        cwd=BUILD,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
     if r.returncode:
         print(f"FAIL {name}\n" + r.stdout[-3000:])
         return False
-    subprocess.run(["pdftocairo", "-png", "-r", "300", "-singlefile", "-transp", name + ".pdf",
-                    os.path.join(OUT, name)], cwd=BUILD, check=True)
+    subprocess.run(
+        [
+            "pdftocairo",
+            "-png",
+            "-r",
+            "300",
+            "-singlefile",
+            "-transp",
+            name + ".pdf",
+            os.path.join(OUT, name),
+        ],
+        cwd=BUILD,
+        check=True,
+    )
     white(os.path.join(OUT, name + ".png"), os.path.join(BUILD, name + "-white.png"))
-    info = subprocess.run(["pdfinfo", name + ".pdf"], cwd=BUILD, capture_output=True, text=True).stdout
-    size = [l for l in info.splitlines() if l.startswith("Page size")]
+    info = subprocess.run(
+        ["pdfinfo", name + ".pdf"], cwd=BUILD, capture_output=True, text=True
+    ).stdout
+    size = [ln for ln in info.splitlines() if ln.startswith("Page size")]
     if size:
         w, h = (float(v) for v in size[0].split()[2:5:2])
         print(f"ok {name}  {w / 72:.2f} x {h / 72:.2f} in")
@@ -74,8 +99,28 @@ def build(name, zoom=None):
             fx, fy, fw, fh = zoom
             dpi = 600
             X, Y, W, H = (int(v * dpi / 72) for v in (fx * w, fy * h, fw * w, fh * h))
-            subprocess.run(["pdftocairo", "-png", "-r", str(dpi), "-singlefile", "-transp", "-x", str(X), "-y", str(Y),
-                            "-W", str(W), "-H", str(H), name + ".pdf", name + "-zoom"], cwd=BUILD, check=True)
+            subprocess.run(
+                [
+                    "pdftocairo",
+                    "-png",
+                    "-r",
+                    str(dpi),
+                    "-singlefile",
+                    "-transp",
+                    "-x",
+                    str(X),
+                    "-y",
+                    str(Y),
+                    "-W",
+                    str(W),
+                    "-H",
+                    str(H),
+                    name + ".pdf",
+                    name + "-zoom",
+                ],
+                cwd=BUILD,
+                check=True,
+            )
             white(os.path.join(BUILD, name + "-zoom.png"), os.path.join(BUILD, name + "-zoom.png"))
             print("zoom ->", os.path.join(BUILD, name + "-zoom.png"))
     return True
@@ -88,8 +133,8 @@ if __name__ == "__main__":
     zoom = None
     if "--zoom" in args:
         i = args.index("--zoom")
-        zoom = [float(v) for v in args[i + 1:i + 5]]
-        args = args[:i] + args[i + 5:]
+        zoom = [float(v) for v in args[i + 1 : i + 5]]
+        args = args[:i] + args[i + 5 :]
     names = sorted(os.path.basename(p)[:-4] for p in glob.glob(os.path.join(FIG, "*.tex")))
     if args:
         names = [n for n in names if any(n.startswith(a) for a in args)]
