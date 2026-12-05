@@ -211,6 +211,10 @@ VISION_CUDA_OPTIONS = dict(
     for kv in _env_str("VISION_CUDA_OPTIONS", "prefer_nhwc=1").split(";")
     if "=" in kv
 )
+# Số luồng ORT cho MỖI session (intra-op). 0 = mặc định ORT (bằng số lõi). Máy chỉ có CPU ít lõi
+# (EC2 demo 2 vCPU, infra/) đặt 1: pipeline AI chạy liên tục, để ORT ăn hết lõi thì web/WebSocket
+# trên cùng máy chậm theo. Không ảnh hưởng CUDA EP.
+VISION_ORT_THREADS = max(0, _env_int("VISION_ORT_THREADS", 0))
 # Ngưỡng hộp: rỗng = dùng `conf_threshold` trong meta.json của bundle (chọn trên tập dev ở XLA).
 _conf_raw = _env_str("DETECTION_CONFIDENCE", "").strip()
 DETECTION_CONFIDENCE: float | None = float(_conf_raw) if _conf_raw else None

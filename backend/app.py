@@ -154,12 +154,21 @@ def _autostart_enabled() -> bool:
     return os.environ.get("TELEMETRY_AUTOSTART", "1") not in ("0", "false", "False")
 
 
+def _vision_autoload_enabled() -> bool:
+    """Nạp + chạy model AI lúc khởi động. Mặc định theo TELEMETRY_AUTOSTART (test không nạp model
+    mỗi lần dựng app). Web demo trên EC2 (infra/) tắt TELEMETRY_AUTOSTART vì không có drone
+    nhưng vẫn cần AI, nên đặt riêng VISION_AUTOLOAD=1: thiếu cờ này thì mọi model đứng ở
+    "chưa nạp" (web công khai 25/11–05/12/2026)."""
+    return config._env_bool("VISION_AUTOLOAD", _autostart_enabled())
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     # Nạp model TRƯỚC start_background: vòng `detection` chọn box thật hay box giả theo nó.
-    # Cùng cờ autostart với camera: test không nạp model GPU mỗi lần dựng app.
-    if VISION is not None and _autostart_enabled():
+    # Mặc định cùng cờ autostart với camera (test không nạp model GPU mỗi lần dựng app);
+    # VISION_AUTOLOAD ghi đè được, xem _vision_autoload_enabled.
+    if VISION is not None and _vision_autoload_enabled():
         VISION.load()
         VISION.start()
     HUB.start_background()

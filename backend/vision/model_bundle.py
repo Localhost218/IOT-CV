@@ -304,7 +304,11 @@ def open_session(path: Path, providers: tuple[str, ...] | list[str] | None) -> A
         provider_args = [
             (p, config.VISION_CUDA_OPTIONS) if p == "CUDAExecutionProvider" else p for p in use
         ]
-        return ort.InferenceSession(str(path), providers=provider_args)
+        options = ort.SessionOptions()
+        if config.VISION_ORT_THREADS:
+            options.intra_op_num_threads = config.VISION_ORT_THREADS
+            options.inter_op_num_threads = 1
+        return ort.InferenceSession(str(path), sess_options=options, providers=provider_args)
     except Exception as exc:  # noqa: BLE001 — graph hỏng là bundle hỏng
         raise BundleRejected(f"onnxruntime không mở được graph: {exc}") from exc
 
