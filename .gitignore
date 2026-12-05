@@ -128,3 +128,13 @@ assignment/
 docs/**/*.aux
 docs/**/*.log
 docs/**/*.xdv
+
+# Terraform: giá trị thật (account, IP SSH, key) và state chỉ nằm trên máy, không lên remote.
+# Mẫu *.tfvars.example và .terraform.lock.hcl vẫn được commit.
+*.tfvars
+!*.tfvars.example
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+infra/terraform/backend.hcl

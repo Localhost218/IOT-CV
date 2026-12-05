@@ -33,7 +33,7 @@ def main() -> int:
             raise ValueError("SSH key/known_hosts must be files")
         response = subprocess.run(
             ["gh", "api", "--method", "POST",
-             "repos/ngtukien/IOT-CV/actions/runners/registration-token"],
+             "repos/Nghaiz/IOT-CV/actions/runners/registration-token"],
             capture_output=True, text=True, check=True,
         )
         token = json.loads(response.stdout)["token"]

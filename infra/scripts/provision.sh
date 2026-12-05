@@ -101,7 +101,7 @@ if [[ ! -f /opt/iotcv-runner/.runner ]]; then
     cd /opt/iotcv-runner
     sudo --user iotcv-runner --preserve-env=ACTIONS_RUNNER_INPUT_TOKEN \
       ./config.sh --unattended \
-      --url https://github.com/ngtukien/IOT-CV --name iotcv-demo \
+      --url https://github.com/Nghaiz/IOT-CV --name iotcv-demo \
       --labels iotcv-demo --work /srv/iotcv/data/runner-work --disableupdate
   )
 fi
