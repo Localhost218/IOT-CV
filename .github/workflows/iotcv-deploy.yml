@@ -36,7 +36,9 @@ concurrency:
 
 jobs:
   checks:
-    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED != '0'
+    # Biến chưa đặt thì vars.X là null, mà `null != '0'` bị ép về số (0 != 0) nên ra false:
+    # mọi lần deploy 19/11–05/12/2026 đều bị skip vì vậy. `|| '1'` cho null/'' thành '1'.
+    if: github.ref == 'refs/heads/main' && (vars.DEPLOY_ENABLED || '1') != '0'
     uses: ./.github/workflows/iotcv-ci.yml
 
   images:
@@ -50,11 +52,13 @@ jobs:
     outputs:
       application: ${{ steps.digests.outputs.application }}
       tunnel: ${{ steps.digests.outputs.tunnel }}
-    env:
-      REGISTRY_IMAGE: ${{ vars.REGISTRY_IMAGE || 'ghcr.io/ngtukien/iot-cv' }}
-      TUNNEL_IMAGE: ${{ vars.TUNNEL_REGISTRY_IMAGE || 'ghcr.io/ngtukien/iot-cv-tunnel' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Resolve registry repositories from the repository owner
+        run: bash infra/scripts/registry_env.sh >> "$GITHUB_ENV"
+        env:
+          OVERRIDE_REGISTRY_IMAGE: ${{ vars.REGISTRY_IMAGE }}
+          OVERRIDE_TUNNEL_IMAGE: ${{ vars.TUNNEL_REGISTRY_IMAGE }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -162,13 +166,16 @@ jobs:
           uv venv --python 3.13 "${RUNNER_TEMP}/iotcv-tools"
           uv pip sync --only-binary :all: --require-hashes \
             --python "${RUNNER_TEMP}/iotcv-tools/bin/python" infra/requirements.lock
+      - name: Resolve registry repositories from the repository owner
+        run: bash infra/scripts/registry_env.sh >> "$GITHUB_ENV"
+        env:
+          OVERRIDE_REGISTRY_IMAGE: ${{ vars.REGISTRY_IMAGE }}
+          OVERRIDE_TUNNEL_IMAGE: ${{ vars.TUNNEL_REGISTRY_IMAGE }}
       - name: Deploy and verify internal and public endpoints
         env:
           CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
           REGISTRY_USERNAME: ${{ github.actor }}
           REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-          REGISTRY_IMAGE: ${{ vars.REGISTRY_IMAGE || 'ghcr.io/ngtukien/iot-cv' }}
-          TUNNEL_REGISTRY_IMAGE: ${{ vars.TUNNEL_REGISTRY_IMAGE || 'ghcr.io/ngtukien/iot-cv-tunnel' }}
           IOTCV_IMAGE: ${{ needs.images.outputs.application }}
           CLOUDFLARED_IMAGE: ${{ needs.images.outputs.tunnel }}
           RELEASE_SHA: ${{ github.sha }}

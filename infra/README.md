@@ -10,7 +10,7 @@ push main (đổi backend/frontend/ml/models/deps)
   └─ .github/workflows/iotcv-deploy.yml
        ├─ checks  (gọi iotcv-ci.yml, GitHub-hosted): ruff+pytest, pnpm lint/test/typecheck/build,
        │           terraform fmt/validate, test script, docker compose config, build 2 image
-       ├─ images  (GitHub-hosted): build + push ghcr.io/ngtukien/iot-cv và iot-cv-tunnel, tag = SHA
+       ├─ images  (GitHub-hosted): build + push ghcr.io/<chủ repo>/iot-cv và iot-cv-tunnel, tag = SHA
        ├─ terraform (TẮT mặc định, bật bằng vars.TERRAFORM_APPLY_ENABLED=1 khi SCP cho phép OIDC)
        └─ deploy  (self-hosted runner "iotcv-demo" chạy TRÊN EC2): infra/scripts/deploy.py
              → docker compose up theo digest → kiểm nội bộ → kiểm https://uav.ngtukien.id.vn
@@ -35,6 +35,10 @@ group chỉ cho SSH từ một IP; người dùng vào web qua Cloudflare Tunnel
 Terraform: `infra/terraform/bootstrap` (bucket state), `infra/terraform` (EC2, EIP, SG, ổ, IAM SSM),
 `infra/terraform/oidc` (role GitHub OIDC, chưa dùng được vì SCP tổ chức chặn
 `iam:*OpenIDConnectProvider*`). Lệnh mẫu: `backend.hcl.example`, `terraform.tfvars.example`.
+Giá trị thật để ở `infra/terraform/terraform.tfvars` (gitignore, chỉ trên máy). **Đừng đổi
+`ssh_public_key`**: thay `aws_key_pair` kéo theo tạo lại EC2.
+
+Repo GitHub: `Nghaiz/IOT-CV` (đổi chủ 05/12/2026; trước là `Localhost218`, tên cũ `NguyenTuKien`).
 
 ## Cấu hình GitHub
 
@@ -44,7 +48,8 @@ Terraform: `infra/terraform/bootstrap` (bucket state), `infra/terraform` (EC2, E
 | Variable | `DATA_VOLUME_ID` | `vol-09f64d220897ea718` (deploy từ chối chạy nếu ổ mount sai) |
 | Variable (tuỳ chọn) | `DEPLOY_ENABLED=0` | công tắc tắt toàn bộ pipeline |
 | Variable (tuỳ chọn) | `TERRAFORM_APPLY_ENABLED=1` | bật job terraform (cần `AWS_ROLE_ARN` + biến `TF_*`) |
-| Variable (tuỳ chọn) | `REGISTRY_IMAGE`, `TUNNEL_REGISTRY_IMAGE`, `PUBLIC_HOSTNAME`, `DEPLOY_ENVIRONMENT` | có mặc định trong workflow |
+| Variable (tuỳ chọn) | `REGISTRY_IMAGE`, `TUNNEL_REGISTRY_IMAGE` | mặc định `ghcr.io/<chủ repo, chữ thường>/iot-cv[-tunnel]` (`infra/scripts/registry_env.sh`) |
+| Variable (tuỳ chọn) | `PUBLIC_HOSTNAME`, `DEPLOY_ENVIRONMENT` | có mặc định trong workflow |
 
 Cloudflare Zero Trust → Tunnel → Public hostname `uav.ngtukien.id.vn` phải trỏ tới
 **`http://iotcv:8000`** (tên service trong Compose).
@@ -79,3 +84,11 @@ python3 infra/scripts/bootstrap_host.py --host <EIP> --key <khoá> \
 - `infra/requirements.lock` sinh bằng
   `uv pip compile infra/requirements.in --generate-hashes --python-version 3.13 --python-platform x86_64-unknown-linux-gnu --only-binary :all: -o infra/requirements.lock`.
 - Mỗi thư mục Terraform cần `.terraform.lock.hcl` riêng, vì CI chạy `init -lockfile=readonly`.
+- **Biến repo chưa đặt thì `vars.X` là `null`, không phải `''`.** `null != '0'` bị ép về số
+  (`0 != 0`) nên ra false: điều kiện cũ `vars.DEPLOY_ENABLED != '0'` làm mọi lần deploy từ
+  19/11 tới 05/12/2026 bị skip im lặng, web đứng ở bản 18/11. So biến repo thì luôn kèm mặc
+  định: `(vars.X || '1') != '0'`.
+- **Repo đổi chủ thì namespace GHCR đổi theo.** `GITHUB_TOKEN` chỉ đẩy được image vào
+  `ghcr.io/<chủ repo>`; tên ghi cứng `ghcr.io/ngtukien` gãy sau khi repo sang chủ khác. Release
+  18/11 trên EC2 vẫn trỏ `ghcr.io/nguyentukien/...` (public): rollback thủ công về nó sẽ bị
+  `deploy.py` từ chối vì khác repo; tự rollback khi deploy hỏng thì vẫn chạy.

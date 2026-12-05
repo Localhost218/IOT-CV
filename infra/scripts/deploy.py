@@ -118,7 +118,10 @@ def deploy() -> dict:
     ROOT.joinpath("releases").mkdir(parents=True, exist_ok=True)
     old = current_release(ROOT / "current")
     write_secret(os.environ.get("CLOUDFLARE_TUNNEL_TOKEN", ""))
-    app_repository = os.environ.get("REGISTRY_IMAGE", "ghcr.io/ngtukien/iot-cv")
+    # Repo GHCR theo chủ repo GitHub (infra/scripts/registry_env.sh); không có mặc định ghi cứng.
+    app_repository = os.environ.get("REGISTRY_IMAGE", "")
+    if not app_repository:
+        raise ValueError("REGISTRY_IMAGE must be supplied (infra/scripts/registry_env.sh)")
     tunnel_repository = os.environ.get("TUNNEL_REGISTRY_IMAGE", app_repository + "-tunnel")
     if operation == "rollback":
         requested = os.environ.get("ROLLBACK_SHA", "")

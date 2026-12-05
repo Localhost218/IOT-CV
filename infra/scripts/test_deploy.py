@@ -10,7 +10,7 @@ from deploy import current_release, image_ref, release_sha
 
 class DeploymentBoundaryTests(unittest.TestCase):
     def test_image_must_be_in_approved_repository_and_digest_pinned(self):
-        repo = "ghcr.io/ngtukien/iot-cv"
+        repo = "ghcr.io/nghaiz/iot-cv"
         valid = repo + "@sha256:" + "a" * 64
         self.assertEqual(image_ref(valid, repo), valid)
         for value in (repo + ":latest", "ghcr.io/attacker/image@sha256:" + "a" * 64,
