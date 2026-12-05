@@ -12,7 +12,17 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
+
+# Test quét CẢ repo nên chỉ có nghĩa trên checkout đầy đủ (ci.yml). Stage `backend-checks` của
+# infra/docker/Dockerfile chỉ chép backend/ + scripts/ (.dockerignore bỏ .git, .github, ml):
+# ở đó `frontend/src` không có và "ml/scripts không tồn tại" thì đúng mà chẳng chứng minh gì.
+pytestmark = pytest.mark.skipif(
+    not (ROOT / ".git").exists(),
+    reason="cần checkout đầy đủ của repo (.git); ci.yml chạy test này",
+)
 
 # Ghép chuỗi để chính file này không tự khớp mẫu khi bị quét.
 _PATTERN = re.compile(rb"ml[\\/]+" + rb"scripts", re.IGNORECASE)
