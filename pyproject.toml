@@ -52,7 +52,7 @@ vision = [
     "onnxruntime-gpu[cuda,cudnn]==1.24.4; sys_platform == 'win32'",
     "onnxruntime>=1.24; sys_platform != 'win32'",
     # nvidia-cublas-cu12 12.9.3.13 chỉ có wheel Linux (19/11/2026): ghim bản cuối có win_amd64.
-    "nvidia-cublas-cu12<12.9.3; sys_platform == 'win32'",
+    "nvidia-cublas-cu12<12.9.4; sys_platform == 'win32'",
 ]
 
 # Day la ung dung, khong phai thu vien de publish -> uv khong can build no.
