@@ -87,7 +87,7 @@ def video_frame(base: str) -> dict:
         return {"jpeg_bytes": length}
 
 
-async def websocket_probe(base: str, demo: bool) -> list[str]:
+async def websocket_probe(base: str, demo: bool, simulated: bool = False) -> list[str]:
     parts = urllib.parse.urlsplit(base)
     scheme = "wss" if parts.scheme == "https" else "ws"
     uri = urllib.parse.urlunsplit((scheme, parts.netloc, "/ws", "", ""))
@@ -99,20 +99,29 @@ async def websocket_probe(base: str, demo: bool) -> list[str]:
                 frame = json.loads(await socket.recv())
                 require(frame.get("v") == 1, "WebSocket contract version changed")
                 received.add(frame.get("type", ""))
-                if demo and frame.get("type") in ("status", "telemetry"):
+                if demo and not simulated and frame.get("type") in ("status", "telemetry"):
                     require(frame["data"].get("connected") is False, "Demo connected to MAVLink")
     return sorted(received)
 
 
-def run_checks(base: str, assets: Path | None, demo: bool, tunnel: bool) -> dict:
+def run_checks(
+    base: str, assets: Path | None, demo: bool, tunnel: bool, sim_endpoint: str | None = None
+) -> dict:
     base = safe_base_url(base)
     code, _, body = fetch(base + "/api/health")
     require(code == 200 and json.loads(body).get("status") == "ok", "Health endpoint failed")
     code, _, body = fetch(base + "/api/status")
     require(code == 200, "Status endpoint failed")
     status = json.loads(body)
-    if demo:
+    if demo and sim_endpoint:
+        # Demo có drone ảo: được nối MAVLink, nhưng CHỈ tới đúng SITL trong mạng internal.
+        code, _, body = fetch(base + "/api/system")
+        require(code == 200, "System endpoint failed")
+        endpoint = json.loads(body).get("endpoint")
+        require(endpoint == sim_endpoint, f"Demo MAVLink endpoint is not the simulator: {endpoint}")
+    elif demo:
         require(status.get("connected") is False, "Demo must remain disconnected from MAVLink")
+    if demo:
         require(status.get("camera", {}).get("fake") is True, "Demo must use fake camera")
         limits = status["limits"]
         expected = {
@@ -142,14 +151,14 @@ def run_checks(base: str, assets: Path | None, demo: bool, tunnel: bool) -> dict
             require(code == 200 and bool(data), "Static asset failed: " + path.name)
             checked_assets += 1
     frame = video_frame(base)
-    ws_types = asyncio.run(websocket_probe(base, demo))
+    ws_types = asyncio.run(websocket_probe(base, demo, simulated=bool(sim_endpoint)))
     if tunnel:
         code, _, _ = fetch(TUNNEL_READY_URL)
         require(code == 200, "Tunnel has no ready edge connection")
     return {
         "health": "ok", "connected": status.get("connected"), "spa_routes": routes,
         "static_assets_checked": checked_assets, "websocket_types": ws_types, **frame,
-        "tunnel_ready_checked": tunnel,
+        "tunnel_ready_checked": tunnel, "sim_endpoint": sim_endpoint,
     }
 
 
@@ -159,9 +168,15 @@ def main() -> int:
     parser.add_argument("--assets-dir", type=Path)
     parser.add_argument("--demo", action="store_true")
     parser.add_argument("--tunnel", action="store_true")
+    parser.add_argument(
+        "--sim-endpoint",
+        help="Demo có drone ảo: endpoint MAVLink duy nhất được phép (vd tcp:sitl:5760)",
+    )
     args = parser.parse_args()
     try:
-        result = run_checks(args.base_url, args.assets_dir, args.demo, args.tunnel)
+        result = run_checks(
+            args.base_url, args.assets_dir, args.demo, args.tunnel, args.sim_endpoint
+        )
         print(json.dumps(result, ensure_ascii=False))
         return 0
     except Exception as exc:

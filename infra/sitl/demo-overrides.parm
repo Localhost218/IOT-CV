@@ -1,0 +1,24 @@
+# Bù cho SITL, nạp SAU 01-base.param + 02-avoid-tfmini.param (infra/sitl/entrypoint.sh).
+# Cùng các điểm bù của scripts/sitl/run_param_load.py (đã đo trên SITL 4.7.1), thêm phần
+# riêng cho drone ảo chạy liên tục trên web demo. KHÔNG nạp file này lên board thật.
+#
+# Pin ảo 4S đầy (mặc định SITL 12,6 V < BATT_LOW_VOLT 14,0 của dự án).
+SIM_BATT_VOLTAGE,16.8
+# TFmini dự án nhìn thẳng trước (RNGFND1_ORIENT 0); rangefinder ảo mặc định nhìn xuống.
+SIM_SONAR_ROT,0
+# Áp pin ảo tính theo hệ số mặc định 10,1 của SITL; base đặt 11,0 cho bo thật nên web đọc
+# 16,8 V thành 18,3 V (đo 05/12/2026).
+BATT_VOLT_MULT,10.1
+# Cảm biến dòng ảo dùng hệ số cố định 17 A/V; base đặt 370,4 cho ESC OX32 thật.
+BATT_AMP_PERVLT,17
+BATT_AMP_OFFSET,0
+# ESC ảo báo 0 vòng: TKOFF_RPM_MIN 1000 của base chặn cất cánh mãi.
+TKOFF_RPM_MIN,0
+TKOFF_RPM_MAX,0
+# RC ảo của SITL đi qua bit 18 (SITL UDP); base chỉ bật iBUS (4).
+RC_PROTOCOLS,262148
+# Bay liên tục nhiều ngày: không ghi dataflash (ổ tmpfs của container sẽ đầy),
+# không failsafe theo mAh đã dùng (bộ lái đặt lại pin mỗi chu kỳ).
+LOG_BACKEND_TYPE,0
+BATT_LOW_MAH,0
+BATT_CRT_MAH,0

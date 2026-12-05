@@ -15,6 +15,10 @@ on:
       - uv.lock
       - .env.example
       - docs/hop-dong-mjpeg.md
+      # Drone ảo của demo nạp đúng các file này (infra/docker/sitl.Dockerfile).
+      - infra/sitl/**
+      - firmware/ardupilot/params/01-base.param
+      - firmware/ardupilot/params/02-avoid-tfmini.param
   workflow_dispatch:
     inputs:
       operation:
@@ -52,6 +56,7 @@ jobs:
     outputs:
       application: ${{ steps.digests.outputs.application }}
       tunnel: ${{ steps.digests.outputs.tunnel }}
+      sitl: ${{ steps.digests.outputs.sitl }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Resolve registry repositories from the repository owner
@@ -74,6 +79,9 @@ jobs:
           if docker buildx imagetools inspect "${TUNNEL_IMAGE}:${GITHUB_SHA}" >/dev/null 2>&1; then
             echo 'tunnel=true' >> "$GITHUB_OUTPUT"
           fi
+          if docker buildx imagetools inspect "${SITL_REGISTRY_IMAGE}:${GITHUB_SHA}" >/dev/null 2>&1; then
+            echo 'sitl=true' >> "$GITHUB_OUTPUT"
+          fi
       - name: Build and publish application
         if: steps.existing.outputs.application != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -94,6 +102,16 @@ jobs:
           push: true
           tags: ${{ env.TUNNEL_IMAGE }}:${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+      - name: Build and publish SITL virtual drone
+        if: steps.existing.outputs.sitl != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: infra/docker/sitl.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.SITL_REGISTRY_IMAGE }}:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
       - name: Resolve registry digests for deployment
         id: digests
         run: |
@@ -101,6 +119,8 @@ jobs:
           tunnel=$(docker buildx imagetools inspect "${TUNNEL_IMAGE}:${GITHUB_SHA}" --format '{{.Manifest.Digest}}')
           echo "application=${REGISTRY_IMAGE}@${app}" >> "$GITHUB_OUTPUT"
           echo "tunnel=${TUNNEL_IMAGE}@${tunnel}" >> "$GITHUB_OUTPUT"
+          sitl=$(docker buildx imagetools inspect "${SITL_REGISTRY_IMAGE}:${GITHUB_SHA}" --format '{{.Manifest.Digest}}')
+          echo "sitl=${SITL_REGISTRY_IMAGE}@${sitl}" >> "$GITHUB_OUTPUT"
 
   terraform:
     needs: checks
@@ -178,6 +198,7 @@ jobs:
           REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
           IOTCV_IMAGE: ${{ needs.images.outputs.application }}
           CLOUDFLARED_IMAGE: ${{ needs.images.outputs.tunnel }}
+          SITL_IMAGE: ${{ needs.images.outputs.sitl }}
           RELEASE_SHA: ${{ github.sha }}
           DEPLOY_OPERATION: ${{ inputs.operation || 'deploy' }}
           ROLLBACK_SHA: ${{ inputs.rollback_sha }}
@@ -185,5 +206,5 @@ jobs:
           PUBLIC_HOSTNAME: ${{ vars.PUBLIC_HOSTNAME || 'uav.ngtukien.id.vn' }}
           DATA_VOLUME_ID: ${{ vars.DATA_VOLUME_ID }}
         run: |
-          sudo --preserve-env=CLOUDFLARE_TUNNEL_TOKEN,REGISTRY_USERNAME,REGISTRY_PASSWORD,REGISTRY_IMAGE,TUNNEL_REGISTRY_IMAGE,IOTCV_IMAGE,CLOUDFLARED_IMAGE,RELEASE_SHA,DEPLOY_OPERATION,ROLLBACK_SHA,ENVIRONMENT,PUBLIC_HOSTNAME,DATA_VOLUME_ID \
+          sudo --preserve-env=CLOUDFLARE_TUNNEL_TOKEN,REGISTRY_USERNAME,REGISTRY_PASSWORD,REGISTRY_IMAGE,TUNNEL_REGISTRY_IMAGE,SITL_REGISTRY_IMAGE,IOTCV_IMAGE,CLOUDFLARED_IMAGE,SITL_IMAGE,RELEASE_SHA,DEPLOY_OPERATION,ROLLBACK_SHA,ENVIRONMENT,PUBLIC_HOSTNAME,DATA_VOLUME_ID \
             "${RUNNER_TEMP}/iotcv-tools/bin/python" -B infra/scripts/deploy.py

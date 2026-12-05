@@ -33,6 +33,9 @@
 frontend/dist
 frontend/screenshots
 firmware
+# Drone ảo của web demo (infra/docker/sitl.Dockerfile) nạp đúng bộ tham số thật của dự án.
+!firmware/ardupilot/params/01-base.param
+!firmware/ardupilot/params/02-avoid-tfmini.param
 ardupilot
 ml
 models

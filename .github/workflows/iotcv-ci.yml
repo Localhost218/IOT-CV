@@ -52,6 +52,7 @@ jobs:
         env:
           IOTCV_IMAGE: iotcv:ci
           CLOUDFLARED_IMAGE: iotcv-tunnel:ci
+          SITL_IMAGE: iotcv-sitl:ci
         run: docker compose -f infra/docker-compose.prod.yml config --quiet
 
   docker:
@@ -62,3 +63,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: docker build --file infra/docker/Dockerfile .
       - run: docker build --file infra/docker/cloudflared.Dockerfile .
+      - run: docker build --file infra/docker/sitl.Dockerfile .

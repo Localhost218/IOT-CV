@@ -1,7 +1,21 @@
 # infra — triển khai web IOT-CV lên AWS EC2
 
-Bản demo công khai: `https://uav.ngtukien.id.vn`. Ở bản này backend chạy với `CAMERA_FAKE=1` và
-`TELEMETRY_AUTOSTART=0`, nên **không nối drone thật**.
+Bản demo công khai: `https://uav.ngtukien.id.vn`. Backend chạy `CAMERA_FAKE=1` và **nối drone ảo**
+(từ 05/12/2026), **không bao giờ nối drone thật**.
+
+**Drone ảo** (service `sitl`, `infra/docker/sitl.Dockerfile`, `infra/sitl/`): ArduCopter SITL **4.7.1**
+(binary dựng sẵn của ArduPilot, đúng bản firmware FC thật) nạp `01-base.param` +
+`02-avoid-tfmini.param` của dự án rồi `infra/sitl/demo-overrides.parm` (các điểm bù SITL giống
+`scripts/sitl/run_param_load.py`, thêm `BATT_VOLT_MULT 10.1` để pin ảo đọc đúng 16,8 V). Home ở bãi
+bay (`SITL_HOME`), khung `bfx`, TFmini ảo SERIAL3, GPS ảo SERIAL4. Backend nối `tcp:sitl:5760` qua
+mạng `application` (internal, không ra Internet); `verify.py --sim-endpoint tcp:sitl:5760` chặn
+deploy nếu backend nối địa chỉ nào khác. `infra/sitl/demo_pilot.py` (cổng 5763) bay theo chu kỳ:
+nghỉ 45 s → đặt lại pin → nạp nhiệm vụ 6 điểm bán kính 25 m, cao 8 m (trong giới hạn backend 50 m /
+10 m) → GUIDED, ARM, cất cánh → AUTO 3 vòng → RTL. Người xem web vẫn lái được; đang ARM mà ở mode
+khác AUTO/RTL/LAND quá 300 s thì bộ lái gọi RTL. Mất HEARTBEAT 120 s thì bộ lái thoát để Compose
+dựng lại container. tlog tắt (`TLOG_ENABLE=0`) và SITL không ghi dataflash: bay liên tục không làm
+đầy ổ. Đo trong Docker (05/12/2026): SITL ~0,25 lõi; backend ~1,1 lõi khi AI chạy liên tục trên
+camera giả.
 
 **AI v2 có thật trên web** (từ 05/12/2026): image đóng sẵn bundle `detector-v1.0.1`,
 `verifier-v1.0.0`, `enhancer-v2.0.0` tải từ Release `models-v2.0.0` của `Nghaiz/XLA` (khoá sha256
@@ -25,7 +39,7 @@ push main (đổi backend/frontend/ml/models/deps)
 ```
 
 Trên EC2 (Docker Compose, `infra/docker-compose.prod.yml`): `iotcv` (FastAPI + web tĩnh, cổng 8000
-chỉ trong mạng nội bộ), `mosquitto`, `cloudflared`. **Không mở cổng web nào ra Internet.** Security
+chỉ trong mạng nội bộ), `sitl` (drone ảo), `mosquitto`, `cloudflared`. **Không mở cổng web nào ra Internet.** Security
 group chỉ cho SSH từ một IP; người dùng vào web qua Cloudflare Tunnel.
 
 ## Tài nguyên AWS (đã tạo 18/11/2026)
