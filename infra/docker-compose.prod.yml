@@ -19,18 +19,22 @@ services:
     environment:
       BACKEND_HOST: "0.0.0.0"
       BACKEND_PORT: "8000"
-      TELEMETRY_AUTOSTART: "${TELEMETRY_AUTOSTART:-0}"
-      MAVLINK_ENDPOINT: "${MAVLINK_ENDPOINT:-udpin:127.0.0.1:14550}"
+      # Demo nối DRONE ẢO (service sitl bên dưới) qua mạng `application` (internal: không ra
+      # Internet, không chạm được drone thật). verify.py --sim-endpoint chặn mọi địa chỉ khác.
+      TELEMETRY_AUTOSTART: "${TELEMETRY_AUTOSTART:-1}"
+      MAVLINK_ENDPOINT: "${MAVLINK_ENDPOINT:-tcp:sitl:5760}"
       MAVLINK_UDP_HELLO: ""
       CAMERA_FAKE: "${CAMERA_FAKE:-1}"
       # AI v2 thật: bundle nằm sẵn trong image ở /opt/iotcv/models (infra/docker/Dockerfile).
-      # VISION_AUTOLOAD tách việc nạp model khỏi TELEMETRY_AUTOSTART=0 (demo không nối drone);
-      # VISION_ORT_THREADS=1 chừa một trong hai vCPU cho web.
+      # VISION_AUTOLOAD nạp model kể cả khi TELEMETRY_AUTOSTART=0;
+      # VISION_ORT_THREADS=1 chừa một trong hai vCPU cho web và SITL.
       VISION_ENABLED: "${VISION_ENABLED:-1}"
       VISION_AUTOLOAD: "${VISION_AUTOLOAD:-1}"
       VISION_ORT_THREADS: "${VISION_ORT_THREADS:-1}"
       RECORD_VIDEO: "${RECORD_VIDEO:-0}"
-      TLOG_ENABLE: "1"
+      # Drone ảo bay liên tục: ghi tlog sẽ làm đầy ổ dữ liệu (~GB/ngày). Lịch sử bay vẫn
+      # hiện các chuyến thật đã chép lên ổ.
+      TLOG_ENABLE: "${TLOG_ENABLE:-0}"
       TLOG_DIR: "/app/logs/tlog"
       RECORD_DIR: "/app/logs/recordings"
       DEADMAN_LOG_PATH: "/app/logs/deadman.jsonl"
@@ -46,12 +50,32 @@ services:
       - models:/app/models:ro
       - ./scripts/verify.py:/usr/local/bin/iotcv-verify.py:ro
     networks: [application]
+    depends_on:
+      sitl:
+        condition: service_started
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; r=urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3); raise SystemExit(0 if r.status == 200 else 1)"]
       interval: 15s
       timeout: 5s
       retries: 8
       start_period: 20s
+    logging: *logging
+
+  # Drone ảo: ArduCopter SITL 4.7.1 + bộ lái demo bay vòng quanh bãi (infra/sitl/).
+  # Chỉ ở mạng `application` (internal), không publish cổng nào.
+  sitl:
+    image: ${SITL_IMAGE:?Set SITL_IMAGE to the SITL image digest}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    user: "10002:10002"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 10s
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+      - /var/lib/sitl:size=64m,uid=10002,gid=10002
+    networks: [application]
     logging: *logging
 
   cloudflared:

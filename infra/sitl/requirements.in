@@ -1,0 +1,2 @@
+# Bộ lái demo SITL (infra/sitl/demo_pilot.py). Cùng bản pymavlink với uv.lock của backend.
+pymavlink==2.4.50

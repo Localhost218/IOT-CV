@@ -10,12 +10,14 @@ set -euo pipefail
 owner="${GITHUB_REPOSITORY_OWNER:?GITHUB_REPOSITORY_OWNER chưa đặt (chỉ chạy trong GitHub Actions)}"
 app="${OVERRIDE_REGISTRY_IMAGE:-ghcr.io/${owner,,}/iot-cv}"
 tunnel="${OVERRIDE_TUNNEL_IMAGE:-${app}-tunnel}"
+sitl="${OVERRIDE_SITL_IMAGE:-${app}-sitl}"
 
 pattern='^ghcr\.io/[a-z0-9._-]+/[a-z0-9._/-]+$'
-for value in "$app" "$tunnel"; do
+for value in "$app" "$tunnel" "$sitl"; do
   [[ "$value" =~ $pattern ]] || { echo "Repo image không hợp lệ: $value" >&2; exit 1; }
 done
 
 echo "REGISTRY_IMAGE=${app}"
 echo "TUNNEL_IMAGE=${tunnel}"
 echo "TUNNEL_REGISTRY_IMAGE=${tunnel}"
+echo "SITL_REGISTRY_IMAGE=${sitl}"

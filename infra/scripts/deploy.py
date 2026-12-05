@@ -16,6 +16,8 @@ from pathlib import Path
 
 ROOT = Path("/srv/iotcv")
 TOKEN_PATH = Path("/etc/iotcv/secrets/tunnel_token")
+# Demo chỉ được nối MAVLink tới drone ảo trong mạng internal của Compose (service `sitl`).
+SIM_ENDPOINT = "tcp:sitl:5760"
 SOURCE = Path(__file__).resolve().parents[1]
 
 
@@ -84,16 +86,23 @@ def start_and_verify(target: Path, environment: str, hostname: str, docker_env: 
         command + ["up", "--detach", "--pull", "always", "--wait", "--wait-timeout", "180"],
         env=docker_env, check=True,
     )
+    # Release cũ (trước drone ảo) không có service sitl: verify như cũ, đòi không nối MAVLink.
+    sim = ["--sim-endpoint", SIM_ENDPOINT] if has_sitl(target) else []
     subprocess.run(
         command + ["exec", "-T", "iotcv", "python", "/usr/local/bin/iotcv-verify.py",
-                   "--demo", "--tunnel", "--assets-dir", "/app/frontend/dist/assets"],
+                   "--demo", "--tunnel", "--assets-dir", "/app/frontend/dist/assets", *sim],
         env=docker_env, check=True,
     )
     subprocess.run(
         [sys.executable, "-B", str(target / "scripts/verify.py"), "--demo",
-         "--base-url", "https://" + hostname],
+         "--base-url", "https://" + hostname, *sim],
         env=docker_env, check=True,
     )
+
+
+def has_sitl(target: Path) -> bool:
+    manifest = json.loads((target / ".iotcv-release.json").read_text())
+    return "sitl_image" in manifest
 
 
 def deploy() -> dict:
@@ -123,6 +132,7 @@ def deploy() -> dict:
     if not app_repository:
         raise ValueError("REGISTRY_IMAGE must be supplied (infra/scripts/registry_env.sh)")
     tunnel_repository = os.environ.get("TUNNEL_REGISTRY_IMAGE", app_repository + "-tunnel")
+    sitl_repository = os.environ.get("SITL_REGISTRY_IMAGE", app_repository + "-sitl")
     if operation == "rollback":
         requested = os.environ.get("ROLLBACK_SHA", "")
         if requested:
@@ -137,12 +147,18 @@ def deploy() -> dict:
         manifest = json.loads((target / ".iotcv-release.json").read_text())
         image_ref(manifest["application_image"], app_repository)
         image_ref(manifest["tunnel_image"], tunnel_repository)
+        if "sitl_image" in manifest:
+            image_ref(manifest["sitl_image"], sitl_repository)
     else:
         sha = release_sha(os.environ.get("RELEASE_SHA", ""))
         app_image = image_ref(os.environ.get("IOTCV_IMAGE", ""), app_repository)
         tunnel_image = image_ref(os.environ.get("CLOUDFLARED_IMAGE", ""), tunnel_repository)
+        sitl_image = image_ref(os.environ.get("SITL_IMAGE", ""), sitl_repository)
         target = ROOT / "releases" / sha
-        manifest = {"sha": sha, "application_image": app_image, "tunnel_image": tunnel_image}
+        manifest = {
+            "sha": sha, "application_image": app_image, "tunnel_image": tunnel_image,
+            "sitl_image": sitl_image,
+        }
         existing = target / ".iotcv-release.json"
         if existing.exists() and json.loads(existing.read_text()) != manifest:
             raise RuntimeError("Refusing to overwrite an immutable release")
@@ -153,9 +169,9 @@ def deploy() -> dict:
             shutil.copyfile(SOURCE / relative, target / relative)
         settings = {
             "ENVIRONMENT": environment, "PUBLIC_HOSTNAME": hostname,
-            "IOTCV_IMAGE": app_image, "CLOUDFLARED_IMAGE": tunnel_image,
+            "IOTCV_IMAGE": app_image, "CLOUDFLARED_IMAGE": tunnel_image, "SITL_IMAGE": sitl_image,
             "IOTCV_DATA_DIR": str(ROOT / "data"), "CLOUDFLARED_TOKEN_FILE": str(TOKEN_PATH),
-            "TELEMETRY_AUTOSTART": "0", "MAVLINK_ENDPOINT": "",
+            "TELEMETRY_AUTOSTART": "1", "MAVLINK_ENDPOINT": SIM_ENDPOINT,
             "CAMERA_FAKE": "1", "VISION_ENABLED": "1", "RECORD_VIDEO": "0",
         }
         # This file contains only public settings and a token FILE PATH.
