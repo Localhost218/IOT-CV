@@ -1,7 +1,14 @@
 # infra — triển khai web IOT-CV lên AWS EC2
 
 Bản demo công khai: `https://uav.ngtukien.id.vn`. Ở bản này backend chạy với `CAMERA_FAKE=1` và
-`TELEMETRY_AUTOSTART=0`, nên **không nối drone thật**. Phase 15 (AI thật) không nằm trong phạm vi.
+`TELEMETRY_AUTOSTART=0`, nên **không nối drone thật**.
+
+**AI v2 có thật trên web** (từ 05/12/2026): image đóng sẵn bundle `detector-v1.0.1`,
+`verifier-v1.0.0`, `enhancer-v2.0.0` tải từ Release `models-v2.0.0` của `Nghaiz/XLA` (khoá sha256
+từng zip, `infra/docker/Dockerfile` stage `vision-models`) vào `/opt/iotcv/models`, vì Compose mount
+ổ dữ liệu đè `/app/models`. `VISION_AUTOLOAD=1` nạp model dù `TELEMETRY_AUTOSTART=0`;
+`VISION_ORT_THREADS=1` chừa một vCPU cho web. Đo trong Docker `--cpus 2` (05/12/2026, khung thật
+640×480): enhancer ~53 ms, detector ~1,1 s/khung (CPU một luồng); lúc rảnh container ~0,5 % CPU.
 
 ## Kiến trúc
 

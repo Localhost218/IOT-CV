@@ -23,9 +23,12 @@ services:
       MAVLINK_ENDPOINT: "${MAVLINK_ENDPOINT:-udpin:127.0.0.1:14550}"
       MAVLINK_UDP_HELLO: ""
       CAMERA_FAKE: "${CAMERA_FAKE:-1}"
-      # In the existing source this flag enables the camera and fake boxes.
-      # It does not load a real detector; Phase 15 is outside deployment scope.
+      # AI v2 thật: bundle nằm sẵn trong image ở /opt/iotcv/models (infra/docker/Dockerfile).
+      # VISION_AUTOLOAD tách việc nạp model khỏi TELEMETRY_AUTOSTART=0 (demo không nối drone);
+      # VISION_ORT_THREADS=1 chừa một trong hai vCPU cho web.
       VISION_ENABLED: "${VISION_ENABLED:-1}"
+      VISION_AUTOLOAD: "${VISION_AUTOLOAD:-1}"
+      VISION_ORT_THREADS: "${VISION_ORT_THREADS:-1}"
       RECORD_VIDEO: "${RECORD_VIDEO:-0}"
       TLOG_ENABLE: "1"
       TLOG_DIR: "/app/logs/tlog"

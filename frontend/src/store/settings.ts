@@ -38,15 +38,17 @@ export interface SettingsValues {
   volume: number;
 }
 
+/** Mặc định cho người mở web lần đầu (chốt 05/12/2026): nền ngày, bản đồ và mặt đất 3D
+ *  "Vệ tinh + nhãn". Ai đã lưu cài đặt riêng thì giữ nguyên của họ. */
 export const DEFAULT_SETTINGS: SettingsValues = {
-  theme: "night",
+  theme: "day",
   motion: "auto",
-  mapBase: "streets",
+  mapBase: "hybrid",
   showTrail: true,
   showGeofence: true,
   cockpitView: "map",
   twinQuality: "high",
-  twinGround: "satellite",
+  twinGround: "hybrid",
   twinEffects: true,
   audioAlerts: true,
   voice: false,

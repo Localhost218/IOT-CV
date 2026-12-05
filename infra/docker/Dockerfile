@@ -36,6 +36,23 @@ COPY --from=frontend-builder /build/frontend/dist/ /app/frontend/dist/
 RUN uv run --no-sync --no-build ruff check backend \
     && uv run --no-sync --no-build pytest
 
+# Bundle AI v2 (detector, verifier, enhancer classic) lấy từ Release models-v2.0.0 của repo XLA,
+# khoá bằng sha256 của từng zip; backend còn kiểm sha256 của .onnx lúc nạp (backend/config.py).
+# Đặt ở /opt/iotcv/models chứ không ở /app/models: Compose mount ổ dữ liệu đè lên /app/models.
+# enhancer-offline không ship (A/B mù 26/11/2026, AGENTS.md).
+FROM ${PYTHON_IMAGE} AS vision-models
+ARG XLA_MODELS=https://github.com/Nghaiz/XLA/releases/download/models-v2.0.0
+ADD --checksum=sha256:c5d5055fd92f0462b76a40354931f446fcd4795bb05ea4c2be1e89f58c6da309 \
+    ${XLA_MODELS}/detector-v1.0.1.zip /tmp/models/
+ADD --checksum=sha256:0771d8174f3aca3171e40832b68135ba956175aed63de488c3df7f504a530051 \
+    ${XLA_MODELS}/verifier-v1.0.0.zip /tmp/models/
+ADD --checksum=sha256:d501b9c98e669bb3945f8db8f596873dfb1c04c92817461c5d688a75ac5f1f54 \
+    ${XLA_MODELS}/enhancer-v2.0.0.zip /tmp/models/
+RUN python -c "import glob, zipfile; [zipfile.ZipFile(z).extractall('/opt/iotcv/models/vision') for z in sorted(glob.glob('/tmp/models/*.zip'))]" \
+    && test -f /opt/iotcv/models/vision/detector-v1.0.1/detector.onnx \
+    && test -f /opt/iotcv/models/vision/verifier-v1.0.0/verifier.onnx \
+    && test -f /opt/iotcv/models/vision/enhancer-v2.0.0/enhancer.onnx
+
 FROM ${PYTHON_IMAGE} AS runtime
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -46,6 +63,12 @@ ENV PATH=/app/.venv/bin:$PATH \
     MAVLINK_UDP_HELLO="" \
     CAMERA_FAKE=1 \
     VISION_ENABLED=1 \
+    VISION_AUTOLOAD=1 \
+    VISION_ORT_PROVIDERS=CPUExecutionProvider \
+    VISION_ORT_THREADS=1 \
+    DETECTOR_ONNX=/opt/iotcv/models/vision/detector-v1.0.1/detector.onnx \
+    VERIFIER_ONNX=/opt/iotcv/models/vision/verifier-v1.0.0/verifier.onnx \
+    ENHANCER_ONNX=/opt/iotcv/models/vision/enhancer-v2.0.0/enhancer.onnx \
     RECORD_VIDEO=0 \
     MQTT_BROKER=mosquitto
 RUN groupadd --gid 10001 iotcv \
@@ -54,6 +77,7 @@ RUN groupadd --gid 10001 iotcv \
     && chown 10001:10001 /app/logs /app/models
 WORKDIR /app
 COPY --from=python-dependencies /app/.venv/ /app/.venv/
+COPY --from=vision-models /opt/iotcv/models/ /opt/iotcv/models/
 COPY backend/ /app/backend/
 COPY --from=frontend-builder /build/frontend/dist/ /app/frontend/dist/
 USER 10001:10001
